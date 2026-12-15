@@ -702,7 +702,7 @@ function ytdUrlaubGeplantMinutes(y, uptoM){
 // Jahreswerte: Für START_JAHR gelten „Zeitsaldo-Mitnahme“ und „Urlaub-Jahresbasis“ aus den Einstellungen.
 // Für spätere Jahre: Zeitsaldo-Start = Endstand des Vorjahres (automatisch, in den Einstellungen überschreibbar),
 // Urlaubskontingent = Resturlaub am Jahresende + Jahresanspruch (automatisch, überschreibbar).
-const APP_VERSION = '2.0 (Dezember 2026)';
+const APP_VERSION = '2.1 (Dezember 2026)';
 const START_JAHR = 2026;
 function jahrWerte(y){
   if(!state.settings.jahre) state.settings.jahre = {};
@@ -863,6 +863,7 @@ function renderHome(){
   const kurzPrevOk = (kurzY>START_JAHR || kurzM>0);
 
   const fehlendeAnfahrt = tageOhneAnfahrt();
+  const sicherung = sicherungFehlt();
 
   return `
     <div class="stemp ${clockedIn?'active':''}" id="stempBtn">
@@ -890,6 +891,15 @@ function renderHome(){
             <span class="chip" data-fanfahrt="zug" data-fdate="${ds}">Zug</span>
           </span>
         </div>`).join('')}
+    </div>` : ''}
+    ${sicherung ? `
+    <div class="card warn">
+      <span class="label"><span class="warn-text">Monatssicherung fehlt</span> – ${monthNamesK[sicherung.m]} ${sicherung.y}</span>
+      <div class="ghost" style="margin:0 0 8px;">Bitte den Bericht nach Google Drive sichern.</div>
+      <div class="row">
+        <div class="chip" id="sichernBtn" style="flex:2; text-align:center; background:var(--export-green); border-color:var(--export-green); color:#fff; font-weight:bold; padding:10px 8px;">Jetzt sichern</div>
+        <div class="chip" id="sichernSpaeter" style="flex:1; text-align:center; padding:10px 8px;">Heute nicht</div>
+      </div>
     </div>` : ''}
     ${anfahrtDialogOffen ? `
     <div class="overlay" id="anfahrtOverlay">
@@ -1173,13 +1183,15 @@ function renderSettings(){
     <div class="card">
       <span class="label">Bericht exportieren (Zeitraum wählen)</span>
       <div><span class="label">Monat</span><select id="exportMonat">${monthOptions().map(o=>`<option value="${o.y}-${o.m}" ${o.y===defaultTo.y&&o.m===defaultTo.m?'selected':''}>${o.label}</option>`).join('')}</select></div>
-      <div class="chip" id="exportBtn" style="width:100%; text-align:center; box-sizing:border-box; margin-top:8px; background:var(--export-green); border-color:var(--export-green); color:#fff; font-weight:bold; padding:10px 8px;">Bericht erzeugen</div>
+      <div class="chip" id="shareBtn" style="width:100%; text-align:center; box-sizing:border-box; margin-top:8px; background:var(--export-green); border-color:var(--export-green); color:#fff; font-weight:bold; padding:10px 8px;">Sichern und teilen (Google Drive …)</div>
+      <div class="chip" id="exportBtn" style="width:100%; text-align:center; box-sizing:border-box; margin-top:8px; padding:8px;">Nur herunterladen (z.B. am PC)</div>
+      ${(()=>{ const sk = (s.sicherungen||{}); const keys = Object.keys(sk).sort(); return keys.length ? `<div class="ghost">Zuletzt gesichert: Bericht ${keys[keys.length-1]} am ${new Date(sk[keys[keys.length-1]]).toLocaleDateString('de-AT')}</div>` : ''; })()}
       ${state.lastExport ? `<a href="${state.lastExport.url}" download="${state.lastExport.filename}" style="display:block; text-align:center; margin-top:8px; padding:8px; border:1px solid var(--good); color:var(--good); text-decoration:none; font-size:13px; border-radius:4px;">📄 ${state.lastExport.filename} — erneut herunterladen</a>` : ''}
-      <div class="ghost">Erzeugt sofort Bericht + vollständiges Backup (alle Tage) in einer Datei. Am PC als PDF druckbar – Original-HTML zusätzlich aufheben, nur sie ist wieder einlesbar.</div>
+      <div class="ghost">Erzeugt Bericht + vollständiges Backup (alle Tage) in einer Datei. „Sichern und teilen" öffnet das Android-Teilen-Menü: dort Google Drive und Deinen Ordner wählen. Am PC als PDF druckbar – die Original-Datei aufheben, nur sie ist wieder einlesbar.</div>
     </div>
     <div class="card">
       <span class="label">Backup einlesen</span>
-      <input type="file" id="importFile" accept=".html,.htm" style="display:none;">
+      <input type="file" id="importFile" accept=".html,.htm,.txt" style="display:none;">
       <div class="chip" id="importBtn" style="width:100%; text-align:center; box-sizing:border-box; background:var(--import-blue); border-color:var(--import-blue); color:#fff; font-weight:bold; padding:10px 8px;">Backup-Datei auswählen</div>
       <div class="ghost">Übernimmt Rohdaten aus einer exportierten Berichts-Datei (nach Bestätigung). Gleiche Tage werden überschrieben, alle anderen bleiben unangetastet.</div>
     </div>
@@ -1290,6 +1302,10 @@ function bindScreenEvents(){
         render();
       };
     });
+    const sb = document.getElementById('sichernBtn');
+    if(sb) sb.onclick = ()=>{ const si = sicherungFehlt(); if(si) exportMonthReport(si.y, si.m, true); };
+    const ss = document.getElementById('sichernSpaeter');
+    if(ss) ss.onclick = ()=>{ state.settings.sicherungHinweisBis = todayStr; render(); };
     const kp = document.getElementById('kurzPrev');
     if(kp) kp.onclick = ()=>{
       if(kurzY>START_JAHR || kurzM>0){ kurzM--; if(kurzM<0){ kurzM=11; kurzY--; } render(); }
@@ -1458,6 +1474,10 @@ function bindScreenEvents(){
       const [y,m] = document.getElementById('exportMonat').value.split('-').map(Number);
       exportMonthReport(y,m);
     };
+    document.getElementById('shareBtn').onclick = ()=>{
+      const [y,m] = document.getElementById('exportMonat').value.split('-').map(Number);
+      exportMonthReport(y,m,true);
+    };
     document.getElementById('importBtn').onclick = ()=> document.getElementById('importFile').click();
     document.getElementById('importFile').onchange = e=>{
       const f = e.target.files[0];
@@ -1508,7 +1528,7 @@ function signClass(n){
 /* Die erzeugte HTML-Datei enthält zusätzlich einen unsichtbaren <script>-Block
    mit den vollständigen Rohdaten (alle Tage, nicht nur der gewählte Zeitraum),
    damit dieselbe Datei bei Bedarf auch als Backup importiert werden kann. */
-function exportMonthReport(y, m){
+function exportMonthReport(y, m, teilen){
   const monthNames = ['Januar','Februar','März','April','Mai','Juni','Juli','August','September','Oktober','November','Dezember'];
 
   function verSpan(text, val){
@@ -1639,6 +1659,12 @@ function exportMonthReport(y, m){
   const filename = 'Arbeitszeit-Bericht-'+fileLabel+'.html';
   state.lastExport = { url, filename };
 
+  if(teilen){
+    teileBericht(html, filename, y, m);
+    render();
+    return;
+  }
+
   // Erzeugen und Download in einem Schritt auslösen
   const a = document.createElement('a');
   a.href = url;
@@ -1646,6 +1672,38 @@ function exportMonthReport(y, m){
   a.click();
 
   render();
+}
+
+/* ---------- Sichern und teilen (Android-Teilen-Menü, z. B. Google Drive) ---------- */
+function sicherungKey(y,m){ return y+'-'+pad(m+1); }
+async function teileBericht(html, filename, y, m){
+  try{
+    let datei = new File([html], filename, {type:'text/html'});
+    if(!(navigator.canShare && navigator.canShare({files:[datei]}))){
+      // Manche Android-Versionen erlauben beim Teilen nur Textdateien: gleicher Inhalt als .txt
+      datei = new File([html], filename.replace(/\.html$/,'.txt'), {type:'text/plain'});
+    }
+    if(navigator.canShare && navigator.canShare({files:[datei]}) && navigator.share){
+      await navigator.share({files:[datei], title: filename});
+      if(!state.settings.sicherungen) state.settings.sicherungen = {};
+      state.settings.sicherungen[sicherungKey(y,m)] = Date.now();
+      render();
+    } else {
+      alert('Teilen wird auf diesem Gerät nicht unterstützt. Bitte „Nur herunterladen" verwenden.');
+    }
+  }catch(err){
+    if(err && err.name!=='AbortError') alert('Teilen war nicht möglich: '+err.message);
+  }
+}
+// Erinnerung: Bericht des Vormonats noch nicht gesichert (ab dem 1. des Monats, nur wenn der Vormonat Daten hat)
+function sicherungFehlt(){
+  const pm = today.getMonth()===0 ? 11 : today.getMonth()-1;
+  const py = today.getMonth()===0 ? today.getFullYear()-1 : today.getFullYear();
+  const key = sicherungKey(py,pm);
+  if(state.settings.sicherungen && state.settings.sicherungen[key]) return null;
+  if(state.settings.sicherungHinweisBis===todayStr) return null;
+  const hatDaten = Object.keys(state.days).some(ds=> ds.startsWith(key+'-') && state.days[ds].kommen);
+  return hatDaten ? {y:py, m:pm} : null;
 }
 
 /* ---------- Backup-Import (liest eingebettetes JSON aus zuvor exportierter Datei) ---------- */
