@@ -1,7 +1,7 @@
 // Service Worker: hält die App offline verfügbar.
 // Bei jeder neuen Version die Zahl in CACHE_NAME erhöhen (und APP_VERSION in index.html),
 // damit das Handy die neue Version lädt.
-const CACHE_NAME = 'arbeitszeit-cache-v3';
+const CACHE_NAME = 'arbeitszeit-cache-v4';
 const APP_SHELL = [
   './', './index.html', './manifest.webmanifest',
   './icon-192.png', './icon-512.png', './icon-maskable-512.png', './apple-touch-icon.png'

@@ -702,7 +702,7 @@ function ytdUrlaubGeplantMinutes(y, uptoM){
 // Jahreswerte: Für START_JAHR gelten „Zeitsaldo-Mitnahme“ und „Urlaub-Jahresbasis“ aus den Einstellungen.
 // Für spätere Jahre: Zeitsaldo-Start = Endstand des Vorjahres (automatisch, in den Einstellungen überschreibbar),
 // Urlaubskontingent = Resturlaub am Jahresende + Jahresanspruch (automatisch, überschreibbar).
-const APP_VERSION = '2.1 (Dezember 2026)';
+const APP_VERSION = '2.2 (Dezember 2026)';
 const START_JAHR = 2026;
 function jahrWerte(y){
   if(!state.settings.jahre) state.settings.jahre = {};
@@ -1185,7 +1185,7 @@ function renderSettings(){
       <div><span class="label">Monat</span><select id="exportMonat">${monthOptions().map(o=>`<option value="${o.y}-${o.m}" ${o.y===defaultTo.y&&o.m===defaultTo.m?'selected':''}>${o.label}</option>`).join('')}</select></div>
       <div class="chip" id="shareBtn" style="width:100%; text-align:center; box-sizing:border-box; margin-top:8px; background:var(--export-green); border-color:var(--export-green); color:#fff; font-weight:bold; padding:10px 8px;">Sichern und teilen (Google Drive …)</div>
       <div class="chip" id="exportBtn" style="width:100%; text-align:center; box-sizing:border-box; margin-top:8px; padding:8px;">Nur herunterladen (z.B. am PC)</div>
-      ${(()=>{ const sk = (s.sicherungen||{}); const keys = Object.keys(sk).sort(); return keys.length ? `<div class="ghost">Zuletzt gesichert: Bericht ${keys[keys.length-1]} am ${new Date(sk[keys[keys.length-1]]).toLocaleDateString('de-AT')}</div>` : ''; })()}
+      ${(()=>{ const sk = (s.sicherungen||{}); const keys = Object.keys(sk).sort(); return keys.length ? `<div class="ghost">Zuletzt gesichert: Bericht ${keys[keys.length-1]} am ${new Date(sk[keys[keys.length-1]]).toLocaleDateString('de-AT')}, ${new Date(sk[keys[keys.length-1]]).toLocaleTimeString('de-AT',{hour:'2-digit',minute:'2-digit'})} Uhr</div>` : ''; })()}
       ${state.lastExport ? `<a href="${state.lastExport.url}" download="${state.lastExport.filename}" style="display:block; text-align:center; margin-top:8px; padding:8px; border:1px solid var(--good); color:var(--good); text-decoration:none; font-size:13px; border-radius:4px;">📄 ${state.lastExport.filename} — erneut herunterladen</a>` : ''}
       <div class="ghost">Erzeugt Bericht + vollständiges Backup (alle Tage) in einer Datei. „Sichern und teilen" öffnet das Android-Teilen-Menü: dort Google Drive und Deinen Ordner wählen. Am PC als PDF druckbar – die Original-Datei aufheben, nur sie ist wieder einlesbar.</div>
     </div>
